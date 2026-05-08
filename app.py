@@ -406,115 +406,83 @@ def match_html(match: dict[str, Any]) -> str:
     """
 
 
-def render_bracket(state: dict[str, Any]) -> str:
+def render_bracket(state: dict[str, Any], round_filter: str = "Full bracket") -> str:
     left_rounds = state["sides"]["left"]
     right_rounds = state["sides"]["right"]
 
+    if round_filter.startswith("Round "):
+        r = int(round_filter.replace("Round ", ""))
+        left_rounds = [state["sides"]["left"][r - 1]]
+        right_rounds = [state["sides"]["right"][r - 1]]
+        show_final = False
+    elif round_filter == "Final only":
+        left_rounds = []
+        right_rounds = []
+        show_final = True
+    else:
+        show_final = True
+
     html = """
     <style>
-    .bracket {
-        display: flex;
-        gap: 24px;
-        align-items: center;
-        overflow-x: auto;
-        padding: 16px;
-        font-family: sans-serif;
-    }
-    .side {
-        display: flex;
-        gap: 18px;
-        align-items: center;
-    }
-    .round {
-        display: flex;
-        flex-direction: column;
-        gap: 18px;
-        min-width: 210px;
-    }
-    .round-title {
-        text-align: center;
-        font-weight: 800;
-        margin-bottom: 4px;
-    }
-    .match {
-        border: 1px solid #ddd;
-        border-radius: 12px;
-        padding: 8px;
-        background: #fafafa;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-    }
-    .match-id {
-        font-size: 11px;
-        color: #666;
-        margin-bottom: 6px;
-        font-weight: 700;
-    }
-    .player {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        padding: 7px 8px;
-        margin: 4px 0;
-        border-radius: 8px;
-        font-size: 14px;
-    }
-    .player span {
-        overflow-wrap: anywhere;
-    }
-    .player small {
-        font-size: 10px;
-        opacity: 0.85;
-        white-space: nowrap;
-    }
-    .attacker {
-        background: #ffe1e1;
-        border-left: 5px solid #d62728;
-    }
-    .defender {
-        background: #e2ecff;
-        border-left: 5px solid #1f77b4;
-    }
-    .empty {
-        color: #555;
-        opacity: 0.78;
-    }
-    .winner {
-        font-weight: 900;
-        outline: 2px solid #111;
-    }
-    .final-col {
-        min-width: 240px;
-    }
+    .bracket { display: flex; gap: 24px; align-items: center; overflow-x: auto; padding: 16px; font-family: sans-serif; }
+    .side { display: flex; gap: 18px; align-items: center; }
+    .round { display: flex; flex-direction: column; gap: 18px; min-width: 210px; }
+    .round-title { text-align: center; font-weight: 800; margin-bottom: 4px; }
+    .match { border: 1px solid #ddd; border-radius: 12px; padding: 8px; background: #fafafa; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .match-id { font-size: 11px; color: #666; margin-bottom: 6px; font-weight: 700; }
+    .player { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 8px; margin: 4px 0; border-radius: 8px; font-size: 14px; }
+    .player span { overflow-wrap: anywhere; }
+    .player small { font-size: 10px; opacity: 0.85; white-space: nowrap; }
+    .attacker { background: #ffe1e1; border-left: 5px solid #d62728; }
+    .defender { background: #e2ecff; border-left: 5px solid #1f77b4; }
+    .empty { color: #555; opacity: 0.78; }
+    .winner { font-weight: 900; outline: 2px solid #111; }
+    .final-col { min-width: 240px; }
     </style>
     <div class="bracket">
     """
 
-    html += "<div class='side left'>"
-    for i, round_matches in enumerate(left_rounds):
-        html += f"<div class='round'><div class='round-title'>Left R{i + 1}</div>"
-        for match in round_matches:
-            html += match_html(match)
+    if left_rounds:
+        html += "<div class='side left'>"
+        for i, round_matches in enumerate(left_rounds):
+            title = (
+                round_filter
+                if round_filter.startswith("Round ")
+                else f"Left R{i + 1}"
+            )
+            html += f"<div class='round'><div class='round-title'>{title} — Left</div>"
+            for match in round_matches:
+                html += match_html(match)
+            html += "</div>"
         html += "</div>"
-    html += "</div>"
 
-    html += "<div class='round final-col'><div class='round-title'>Final</div>"
-    html += match_html(state["final"])
-    html += "</div>"
-
-    html += "<div class='side right'>"
-    for i, round_matches in enumerate(reversed(right_rounds)):
-        round_no = len(right_rounds) - i
-        html += f"<div class='round'><div class='round-title'>Right R{round_no}</div>"
-        for match in round_matches:
-            html += match_html(match)
+    if show_final:
+        html += "<div class='round final-col'><div class='round-title'>Final</div>"
+        html += match_html(state["final"])
         html += "</div>"
-    html += "</div>"
+
+    if right_rounds:
+        html += "<div class='side right'>"
+        for i, round_matches in enumerate(right_rounds):
+            title = (
+                round_filter
+                if round_filter.startswith("Round ")
+                else f"Right R{i + 1}"
+            )
+            html += f"<div class='round'><div class='round-title'>{title} — Right</div>"
+            for match in round_matches:
+                html += match_html(match)
+            html += "</div>"
+        html += "</div>"
 
     html += "</div>"
     return html
 
-
+round_filter = st.selectbox(
+    "View",
+    ["Full bracket", "Final only"] +
+    [f"Round {i}" for i in range(1, len(state["sides"]["left"]) + 1)],
+)
 # ----------------------------
 # Streamlit app
 # ----------------------------
@@ -553,7 +521,7 @@ if state is None:
     st.stop()
 
 st.subheader("Draw")
-st.html(render_bracket(state))
+st.html(render_bracket(state, round_filter=round_filter))
 
 st.caption("Red = attacker. Blue = defender. TBD slots show the pre-drawn role for the winner of that source match.")
 
